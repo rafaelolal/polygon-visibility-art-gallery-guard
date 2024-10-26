@@ -1,3 +1,4 @@
 *.o
 guard
 .history
+.vscode
