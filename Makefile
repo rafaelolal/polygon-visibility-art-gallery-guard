@@ -25,12 +25,12 @@ LDFLAGS+=  -lGL -lglut -lrt -lGLU -lX11 -lm  -lXmu -lXext -lXi
 endif
 
 
-CC = g++ -O3 -Wall $(INCLUDEPATH)
+CC = g++ -O0 -Wall $(INCLUDEPATH) -std=c++11
 
 
 PROGS = guard
 
-default: $(PROGS)
+default: $(PROGS) clean
 
 guard: guard.o geom.o
 	$(CC) -o $@ guard.o geom.o  $(LDFLAGS)
@@ -43,7 +43,6 @@ geom.o: geom.cpp geom.h
 
 
 clean:
-	rm *.o
-	rm guard
+	-rm *.o
 
 
