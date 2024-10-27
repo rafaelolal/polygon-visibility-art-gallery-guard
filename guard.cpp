@@ -19,27 +19,33 @@ Laura Toma
 #include <GL/glut.h>
 #endif
 
+#include <array>
 #include <vector>
 
 using namespace std;
 
-GLfloat red[3] = {1.0, 0.0, 0.0};
-GLfloat green[3] = {0.0, 1.0, 0.0};
-GLfloat blue[3] = {0.0, 0.0, 1.0};
-GLfloat black[3] = {0.0, 0.0, 0.0};
+const int MAX_GUARDS = 7;
+
 GLfloat white[3] = {1.0, 1.0, 1.0};
-GLfloat gray[3] = {0.5, 0.5, 0.5};
-GLfloat yellow[3] = {1.0, 1.0, 0.0};
-GLfloat magenta[3] = {1.0, 0.0, 1.0};
-GLfloat cyan[3] = {0.0, 1.0, 1.0};
+
+GLfloat colors[MAX_GUARDS][3] = {
+    {1.0, 0.0, 0.0},  // red
+    {0.0, 1.0, 0.0},  // green
+    {0.0, 0.0, 1.0},  // blue
+    {1.0, 0.0, 1.0},  // magenta
+    {1.0, 1.0, 0.0},  // yellow
+    {0.0, 1.0, 1.0},  // cyan
+    {1.0, 0.65, 0.0}, // orange
+};
 
 /* global variables */
-const int WINDOWSIZE = 750;
+const int WINDOWSIZE = 1000;
 
-// the current polygon
+// the museum
 vector<point> poly;
-vector<reference_wrapper<point>> visible_points;
-vector<point> visible_poly;
+vector<point> guards;
+vector<vector<point>> guard_polygons;
+vector<array<int, 2>> guard_directions;
 
 // coordinates of the last mouse click
 int POLY_INIT_MODE = 0;
@@ -53,15 +59,12 @@ void keypress(unsigned char key, int x, int y);
 void mouse_press(int button, int state, int x, int y);
 void timer_func();
 
-void initialize_polygon();
-void print_polygon(vector<point>& poly);
+void draw_point(double x, double y, GLfloat color[3]);
+void draw_polygon(GLfloat color[3], GLfloat coord_color[3], int show_coords);
+void get_visible_poly(int guard_index);
 
 /* ****************************** */
 int main(int argc, char** argv) {
-
-  initialize_polygon();
-  print_polygon(poly);
-
   /* initialize GLUT  */
   glutInit(&argc, argv);
   glutInitDisplayMode(GLUT_SINGLE | GLUT_RGB);
@@ -73,8 +76,13 @@ int main(int argc, char** argv) {
   glutDisplayFunc(display);
   glutKeyboardFunc(keypress);
   glutMouseFunc(mouse_press);
-  // glutIdleFunc(timer_func); //register this if you want it called at every
-  // frame
+  glutIdleFunc(timer_func); // register this if you want it called at every
+                            // frame
+
+  // Enable blending
+  glEnable(GL_BLEND);
+  // Set the blending function
+  glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
 
   /* init GL */
   /* set background color black*/
@@ -86,151 +94,57 @@ int main(int argc, char** argv) {
 }
 
 /* ****************************** */
-/* initialize  polygon stored in global variable poly
-   The points are in our local coordinate system (0,WINSIZE) x (0, WINSIZE)
-   with the origin in the lower left corner.
-*/
-void initialize_polygon() {
-
-  // clear the vector, in case something was in it
-  poly.clear();
-
-  double rad = 100;
-  point p;
-  for (double a = 0; a < 2 * M_PI; a += .5) {
-    p.x = WINDOWSIZE / 2 + rad * cos(a);
-    p.y = WINDOWSIZE / 2 + rad * sin(a);
-    poly.push_back(p);
-  }
-}
-
-void get_visible_points() {
-  printf("visible ran\n");
-
-  // clear the vector, in case something was in it
-  visible_points.clear();
-
-  point guard;
-  guard.x = X;
-  guard.y = Y;
-
-  for (int i = 0; i < poly.size(); i++) {
-    point& p = poly[(i + 1) % poly.size()];
-    if (is_visible(poly, guard, p)) {
-      visible_points.push_back(ref(p));
-    }
-  }
-
-  printf("visible ran %lu times\n", visible_points.size());
-}
-
-void get_boundary_points(vector<reference_wrapper<point>>& reflex_vertices,
-                         vector<point>& boundary_points, point& guard) {
-  for (point& p : reflex_vertices) {
-    vector<point*> intersected;
-    for (int i = 0; i < poly.size(); i++) {
-      point& a = poly[i];
-      point& b = poly[(i + 1) % poly.size()];
-
-      if (line_seg_intersect(guard, p, a, b) != nullptr) {
-        intersected.push_back(line_seg_intersect(guard, p, a, b));
-      }
-    }
-
-    if (intersected.size() >= 3) {
-      // Sort intersected points by distance from guard using lambda
-      sort(intersected.begin(), intersected.end(),
-           [&guard](point* p1, point* p2) {
-             // Calculate squared distances to avoid square root
-             int dist1 = (p1->x - guard.x) * (p1->x - guard.x) +
-                         (p1->y - guard.y) * (p1->y - guard.y);
-             int dist2 = (p2->x - guard.x) * (p2->x - guard.x) +
-                         (p2->y - guard.y) * (p2->y - guard.y);
-             return dist1 < dist2;
-           });
-
-      boundary_points.push_back(*intersected[2]);
-    }
-  }
-}
-
-void get_visible_poly() {
-  vector<reference_wrapper<point>> reflex_vertices;
-
-  for (point& p : visible_points) {
-    if (is_reflex(poly, visible_points, p)) {
-      reflex_vertices.push_back(ref(p));
-    }
-  }
-
-  vector<point> boundary_points;
-  point guard;
-  guard.x = X;
-  guard.y = Y;
-  get_boundary_points(reflex_vertices, boundary_points, guard);
-
-  // Create combined vector
-  vector<point*> combined_points;
-
-  // Add visible points
-  for (auto& p_ref : visible_points) {
-    combined_points.push_back(&p_ref.get());
-  }
-
-  // Add boundary points
-  for (auto& p : boundary_points) {
-    combined_points.push_back(&p);
-  }
-
-  // Sort by radial angle counterclockwise
-  sort(combined_points.begin(), combined_points.end(),
-       [&guard](const point* p1, const point* p2) {
-         double angle1 = atan2(p1->y - guard.y, p1->x - guard.x);
-         double angle2 = atan2(p2->y - guard.y, p2->x - guard.x);
-         return angle1 < angle2;
-       });
-
-  // Store result in visible_poly
-  visible_poly.clear();
-  for (point* p : combined_points) {
-    visible_poly.push_back(ref(*p));
-  }
-}
-
-/* ****************************** */
 /* draw the polygon */
-void draw_polygon(vector<point>& poly, GLfloat color[3], int fill) {
+void draw_polygon(GLfloat color[3], GLfloat coord_color[3], int show_coords) {
   if (poly.size() == 0)
     return;
 
-  // draw the filled polygon
-  if (fill) {
-    glColor3fv(color);
-    glPolygonMode(GL_FRONT_AND_BACK, GL_FILL);
-    glBegin(GL_POLYGON);
-    for (int i = 0; i < poly.size(); i++) {
-      glVertex2f(poly[i].x, poly[i].y);
-    }
-    glEnd();
-  }
-
-  // draw the outline of the polygon
-  // set color  and polygon mode
   glColor3fv(color);
   glPolygonMode(GL_FRONT_AND_BACK, GL_LINE);
-  for (int i = 0; i < poly.size() - 1; i++) {
-    // draw a line from point i to i+1
-    glBegin(GL_LINES);
-    glVertex2f(poly[i].x, poly[i].y);
-    glVertex2f(poly[i + 1].x, poly[i + 1].y);
-    glEnd();
+  glBegin(GL_LINE_LOOP);
+
+  for (const auto& p : poly) {
+    glVertex2f(p.x, p.y);
   }
 
-  // draw a line from the last point to the first
-  int last = poly.size() - 1;
-  glBegin(GL_LINES);
-  glVertex2f(poly[last].x, poly[last].y);
+  if (show_coords) {
+    for (const auto& p : poly) {
+      draw_point(p.x, p.y, coord_color);
+    }
+  }
+
+  glEnd();
+}
+
+void draw_visible_polygon(int guard_index, int show_coords) {
+  vector<point>& poly = guard_polygons[guard_index];
+  point guard = guards[guard_index];
+  GLfloat* color = colors[guard_index];
+
+  printf("my color is %f %f %f\n", color[0], color[1], color[2]);
+
+  if (poly.size() == 0)
+    return;
+
+  glColor4f(color[0], color[1], color[2], 0.3);
+  glPolygonMode(GL_FRONT_AND_BACK, GL_FILL);
+  glBegin(GL_TRIANGLE_FAN);
+
+  // start with center point
+  glVertex2f(guard.x, guard.y);
+  for (const auto& p : poly) {
+    glVertex2f(p.x, p.y);
+  }
+  // close the fan
   glVertex2f(poly[0].x, poly[0].y);
+  glEnd();
+
+  if (show_coords) {
+    for (const auto& p : poly) {
+      draw_point(p.x, p.y, color);
+    }
+  }
+
   glEnd();
 }
 
@@ -254,26 +168,12 @@ void draw_point(double x, double y, GLfloat color[3]) {
   }
 }
 
-/* ******************************** */
-void print_polygon(vector<point>& poly) {
-  printf("polygon:");
-  for (unsigned int i = 0; i < poly.size() - 1; i++) {
-    printf("\tedge %d: [(%d,%d), (%d,%d)]\n", i, poly[i].x, poly[i].y,
-           poly[i + 1].x, poly[i + 1].y);
-  }
-  // print last edge from last point to first point
-  int last = poly.size() - 1;
-  printf("\tedge %d: [(%d,%d), (%d,%d)]\n", last, poly[last].x, poly[last].y,
-         poly[0].x, poly[0].y);
-}
-
 /* ****************************** */
 /*  This is the function that renders the window. We registered this
    function as the "displayFunc". It will be called by GL every time
    the window needs to be rendered.
  */
 void display(void) {
-
   glClear(GL_COLOR_BUFFER_BIT);
   // clear all modeling transformations
   glMatrixMode(GL_MODELVIEW);
@@ -292,18 +192,14 @@ void display(void) {
   glTranslatef(-WINDOWSIZE / 2, -WINDOWSIZE / 2, 0);
 
   // draw the polygon stored in the global variable "poly"
-  draw_polygon(poly, yellow, 0);
-  draw_polygon(visible_poly, red, 1);
+  draw_polygon(white, white, 0);
 
-  // draw a circle where the mouse was last clicked. Note that this
-  // point is stored in global variables X, Y, which are
-  // updated by the mouse handler function
-  if (!POLY_INIT_MODE) {
-    draw_point(X, Y, blue);
+  for (int i = 0; i < guards.size(); i++) {
+    draw_visible_polygon(i, 0);
+  }
 
-    for (point& p : visible_points) {
-      draw_point(p.x, p.y, red);
-    }
+  for (int i = 0; i < guards.size(); i++) {
+    draw_point(guards[i].x, guards[i].y, colors[i]);
   }
 
   /* execute the drawing commands */
@@ -317,10 +213,22 @@ void keypress(unsigned char key, int x, int y) {
     exit(0);
     break;
   case 's':
-    if (!POLY_INIT_MODE) {
-      poly.clear();
-    }
     POLY_INIT_MODE = !POLY_INIT_MODE;
+
+    if (POLY_INIT_MODE) {
+      poly.clear();
+      guards.clear();
+      for (vector<point>& poly : guard_polygons) {
+        poly.clear();
+      }
+    } else {
+      if (!is_polygon_simple(poly)) {
+        printf("polygon must be simple, try again\n");
+        poly.clear();
+        POLY_INIT_MODE = 1;
+      }
+    }
+
     break;
   }
 
@@ -348,23 +256,38 @@ mouse button is released even if the mouse has moved outside the
 window.
 */
 void mouse_press(int button, int state, int x, int y) {
-
   if (state == GLUT_DOWN) { // mouse click detected
     //(x,y) are in window coordinates, where the origin is in the upper
     // left corner; our reference system has the origin in lower left
     // corner, this means we have to reflect y
-    X = x;
-    Y = (WINDOWSIZE - y);
+    X = (int)x;
+    Y = (int)(WINDOWSIZE - y);
     printf("mouse pressed at (%d,%d)\n", X, Y);
 
-    // if polygon mode is on,  add this point to poly
     if (POLY_INIT_MODE == 1) {
-      // add this point to poly
-      point p = {X, Y};
+      // add to poly
+      point p = {(double)X, (double)Y};
       poly.push_back(p);
     } else {
-      get_visible_points();
-      get_visible_poly();
+      if (guards.size() == MAX_GUARDS) {
+        printf("all guards are placed\n");
+        return;
+      }
+
+      // create a guard
+      point guard = {(double)X, (double)Y};
+      if (!is_point_in_polygon(guard, poly)) {
+        printf("guard is not in polygon\n");
+        return;
+      }
+
+      guards.push_back(guard);
+      guard_polygons.push_back(vector<point>());
+
+      int random_x = rand() % 3 - 1;
+      int random_y = random_x ? rand() % 3 - 1 : 1;
+      guard_directions.push_back({random_x * 2, random_y * 2});
+      get_visible_poly(guards.size() - 1);
     }
   }
 
@@ -373,9 +296,58 @@ void mouse_press(int button, int state, int x, int y) {
 
 // this function is called every frame. Use for animations
 void timer_func() {
-
   printf("timer_func: \n");
 
-  // if you want the window to be re-drawn, call this
-  //  glutPostRedisplay();
+  // randomly move guards by a small amount
+  for (int i = 0; i < guards.size(); i++) {
+    point& guard = guards[i];
+    guards[i].x += guard_directions[i][0];
+    guards[i].y += guard_directions[i][1];
+
+    if (!is_point_in_polygon(guard, poly)) {
+      guards[i].x -= guard_directions[i][0];
+      guards[i].y -= guard_directions[i][1];
+      int random_x = rand() % 3 - 1;
+      int random_y = random_x ? rand() % 3 - 1 : 1;
+      guard_directions[i][0] = random_x * 2;
+      guard_directions[i][1] = random_y * 2;
+    } else {
+      get_visible_poly(i);
+    }
+  }
+
+  glutPostRedisplay();
+}
+
+void get_visible_poly(int guard_index) {
+  vector<point>& visible_poly = guard_polygons[guard_index];
+  visible_poly.clear();
+
+  point guard = guards[guard_index];
+
+  for (point& p : poly) {
+    point p_intersection = get_first_intersection(poly, guard, p);
+    if (p_intersection.x != 0 && p_intersection.y != 0) {
+      visible_poly.push_back(p_intersection);
+    }
+
+    point p_left = get_offset_point(guard, p, -1);
+    point p_left_intersection = get_first_intersection(poly, guard, p_left);
+    if (p_left_intersection.x != 0 && p_left_intersection.y != 0) {
+      visible_poly.push_back(p_left_intersection);
+    }
+
+    point p_right = get_offset_point(guard, p, 1);
+    point p_right_intersection = get_first_intersection(poly, guard, p_right);
+    if (p_right_intersection.x != 0 && p_right_intersection.y != 0) {
+      visible_poly.push_back(p_right_intersection);
+    }
+  }
+
+  // sort by radial angle counterclockwise
+  sort(visible_poly.begin(), visible_poly.end(), [guard](point p1, point p2) {
+    double angle1 = atan2(p1.y - guard.y, p1.x - guard.x);
+    double angle2 = atan2(p2.y - guard.y, p2.x - guard.x);
+    return angle1 < angle2;
+  });
 }

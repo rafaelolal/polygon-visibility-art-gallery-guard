@@ -6,8 +6,15 @@
 using namespace std;
 
 struct point {
-  int x;
-  int y;
+  double x;
+  double y;
+};
+
+struct intersection_result {
+  int is_parallel;
+  point intersection;
+  double ua;
+  double ub;
 };
 
 /* returns 2 times the signed area of triangle abc. The area is
@@ -25,18 +32,19 @@ int left_strictly(point a, point b, point c);
 /* return 1 if c is left of ab or on ab; 0 otherwise */
 int left_on(point a, point b, point c);
 
-// compute the convex hull
-void graham_scan(vector<point>& pts, vector<point>& hull);
+intersection_result seg_seg_intersect_helper(point a, point b, point c,
+                                             point d);
 
-bool is_visible(vector<point>& poly, point g, point& p);
+point get_offset_point(point a, point b, double offset);
 
-bool is_reflex(vector<point>& poly,
-               vector<reference_wrapper<point>> visible_points, point& p);
+intersection_result* ray_seg_intersect(point a, point b, point c, point d);
 
-bool is_in(vector<reference_wrapper<point>> visible_points, point& p);
+int seg_seg_proper_intersect(point a, point b, point c, point d);
 
-point* seg_seg_intersect(point a, point b, point c, point d);
+point get_first_intersection(vector<point>& poly, point a, point b);
 
-point* line_seg_intersect(point a, point b, point c, point d);
+int is_point_in_polygon(point p, vector<point> polygon);
+
+int is_polygon_simple(vector<point> polygon);
 
 #endif
