@@ -1,3 +1,4 @@
-# artgallery-startup
+# Instructions
 
-startup code for the art gallery project (computational geometry) 
+* Pay attention to output for useful information.
+* Press `s` to toggle between drawing museum and placing polygons.
