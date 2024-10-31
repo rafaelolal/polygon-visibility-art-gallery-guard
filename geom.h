@@ -6,8 +6,8 @@
 using namespace std;
 
 struct point {
-  double x;
-  double y;
+  int x;
+  int y;
 };
 
 struct intersection_result {
@@ -17,34 +17,72 @@ struct intersection_result {
   double ub;
 };
 
-/* returns 2 times the signed area of triangle abc. The area is
-   positive if c is to the left of ab, 0 if a,b,c are collinear and
-   negative if c is to the right of ab
+/**
+ * uses the parametric form of a line to determine if two line segments
+ * intersect
+ * Returns information about the intersection
+ *
+ * used by ray_seg_intersect, seg_seg_proper_intersect, and seg_seg_intersect
  */
-int signed_area2D(point a, point b, point c);
-
-/* return 1 if p,q,r collinear, and 0 otherwise */
-int collinear(point p, point q, point r);
-
-/* return 1 if c is  strictly left of ab; 0 otherwise */
-int left_strictly(point a, point b, point c);
-
-/* return 1 if c is left of ab or on ab; 0 otherwise */
-int left_on(point a, point b, point c);
-
 intersection_result seg_seg_intersect_helper(point a, point b, point c,
                                              point d);
 
-point get_offset_point(point a, point b, double offset);
-
+/**
+ * determines if a ray from a and passes through b intersects with the line cd
+ * returns the point of intersection
+ *
+ * used by get_first_intersection
+ */
 intersection_result* ray_seg_intersect(point a, point b, point c, point d);
 
+/**
+ * determines if two line segments intersect, but not at the endpoints
+ * returns 1 if they do, 0 if they don't
+ *
+ * used by is_polygon_simple
+ */
 int seg_seg_proper_intersect(point a, point b, point c, point d);
 
-point get_first_intersection(vector<point>& poly, point a, point b);
+/**
+ * determines if two lines intersect including at the endpoints
+ * returns 1 if they do, 0 if they don't
+ *
+ * used by the animate function to ensure the guards don't leave the polygon
+ */
+int seg_seg_intersect(point a, point b, point c, point d);
 
+/**
+ * slightly offsets point b from line ab by computing a perpendicular line and
+ * then scaling by the offset
+ * returns the point offset by offset
+ *
+ * used by get_visible_poly to help find what the guard can see around corners
+ */
+point get_offset_point(point a, point b, double offset);
+
+/**
+ * finds all the intersections between a ray from a and b and the polygon
+ * returns the first intersection
+ *
+ * used by get_visible_poly to find the first "wall" the guard can see
+ */
+point get_first_intersection(vector<point> poly, point a, point b);
+
+/**
+ * determines if a point is inside a polygon by counting the number of times a
+ * ray from the polygon to the outside intersects with the polygon
+ * returns 1 if it is, 0 if it isn't
+ *
+ * used by mouse_press to ensure the user is clicking inside the polygon
+ */
 int is_point_in_polygon(point p, vector<point> polygon);
 
+/**
+ * determines if a polygon is simple by ensuring no edge intersects another
+ * edge except at the endpoints
+ *
+ * used by mouse_press to ensure the user is drawing a simple polygon
+ */
 int is_polygon_simple(vector<point> polygon);
 
 #endif
