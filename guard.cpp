@@ -37,7 +37,7 @@ vector<vector<point>> GUARD_POLYGONS;
 vector<point> GUARDS;
 vector<array<int, 2>> GUARD_DIRECTIONS;
 
-int IS_DRAWING_ART_GALLERY = 0;
+int IS_DRAWING_ART_GALLERY = 1;
 int MOUSE_X = -10;
 int MOUSE_Y = -10;
 
@@ -165,11 +165,11 @@ void draw_point(int x, int y, GLfloat color[3]) {
   glVertex2f(x, y);
   glEnd();
 
-  glRasterPos2f(x + 1, y + 1);
-  string coord = "(" + to_string(x) + "," + to_string(y) + ")";
-  for (char c : coord) {
-    glutBitmapCharacter(GLUT_BITMAP_HELVETICA_10, c);
-  }
+  // glRasterPos2f(x + 1, y + 1);
+  // string coord = "(" + to_string(x) + "," + to_string(y) + ")";
+  // for (char c : coord) {
+  //   glutBitmapCharacter(GLUT_BITMAP_HELVETICA_10, c);
+  // }
 }
 
 void display(void) {
